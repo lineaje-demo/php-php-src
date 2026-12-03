@@ -252,8 +252,8 @@ static bool zend_call_stack_get_linux_proc_maps(zend_call_stack *stack)
 #endif
 
 	/* Previous mapping may prevent the stack from growing */
-	if (end - max_size < prev_end) {
-		max_size = prev_end - end;
+	if (max_size > end - prev_end) {
+		max_size = end - prev_end;
 	}
 
 	stack->base = (void*)end;

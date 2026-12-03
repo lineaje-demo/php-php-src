@@ -661,7 +661,21 @@ TSRM_API int shmget(key_t key, size_t size, int flags)
 			DWORD low = mapping_size;
 #endif
 			shm_handle	= CreateFileMapping(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, high, low, key == IPC_PRIVATE ? NULL : shm_segment);
-			created		= TRUE;
+			if (!shm_handle) {
+				return -1;
+			}
+			if (GetLastError() == ERROR_ALREADY_EXISTS) {
+				/* The segment was created by another process between the
+				 * OpenFileMapping() and CreateFileMapping() calls; we are
+				 * attaching to an existing segment, not creating one. Do not
+				 * re-initialize (or trust the size of) its descriptor. */
+				if (flags & IPC_EXCL) {
+					CloseHandle(shm_handle);
+					return -1;
+				}
+			} else {
+				created		= TRUE;
+			}
 		}
 		if (!shm_handle) {
 			return -1;

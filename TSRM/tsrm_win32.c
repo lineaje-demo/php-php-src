@@ -540,6 +540,7 @@ TSRM_API FILE *popen_ex(const char *command, const char *type, const char *cwd, 
 	/* Get a token with the impersonated user. */
 	if(OpenThreadToken(GetCurrentThread(), TOKEN_ALL_ACCESS, TRUE, &thread_token)) {
 		DuplicateTokenEx(thread_token, MAXIMUM_ALLOWED, &security, SecurityImpersonation, TokenPrimary, &token_user);
+		CloseHandle(thread_token);
 	} else {
 		DWORD err = GetLastError();
 		if (err == ERROR_NO_TOKEN) {
@@ -555,6 +556,11 @@ TSRM_API FILE *popen_ex(const char *command, const char *type, const char *cwd, 
 			free(cmd);
 			free(cmdw);
 			free(cwdw);
+			CloseHandle(in);
+			CloseHandle(out);
+			if (token_user != NULL) {
+				CloseHandle(token_user);
+			}
 			return NULL;
 		}
 	}
@@ -571,6 +577,8 @@ TSRM_API FILE *popen_ex(const char *command, const char *type, const char *cwd, 
 	free(envw);
 
 	if (!res) {
+		CloseHandle(in);
+		CloseHandle(out);
 		return NULL;
 	}
 

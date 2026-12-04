@@ -235,6 +235,9 @@ TSRM_API int tsrm_win32_access(const char *pathname, int mode)
 	if(!OpenThreadToken(GetCurrentThread(), TOKEN_ALL_ACCESS, TRUE, &thread_token)) {
 		if (GetLastError() == ERROR_NO_TOKEN) {
 			if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &thread_token)) {
+				 if (TWG(impersonation_token) && TWG(impersonation_token) != INVALID_HANDLE_VALUE) {
+					 CloseHandle(TWG(impersonation_token));
+				 }
 				 TWG(impersonation_token) = NULL;
 				 goto Finished;
 			 }
@@ -257,6 +260,13 @@ TSRM_API int tsrm_win32_access(const char *pathname, int mode)
 			free(TWG(impersonation_token_sid));
 		}
 		TWG(impersonation_token_sid) = token_sid;
+
+		/* Close the previously cached impersonation token, if any, before
+		 * it is replaced, otherwise the old handle is leaked. */
+		if (TWG(impersonation_token) && TWG(impersonation_token) != INVALID_HANDLE_VALUE) {
+			CloseHandle(TWG(impersonation_token));
+		}
+		TWG(impersonation_token) = NULL;
 
 		/* Duplicate the token as impersonated token */
 		if (!DuplicateToken(thread_token, SecurityImpersonation, &TWG(impersonation_token))) {
